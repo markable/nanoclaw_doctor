@@ -1,0 +1,23 @@
+# NanoClaw Doctor Diagnosis - Container Python Dependencies
+# 医疗诊断系统所需的 Python 依赖包
+
+# 数据处理和科学计算
+numpy==2.3.5
+pandas==2.3.3
+
+# LangChain 相关
+langchain==1.2.0
+langchain-core==1.2.5
+langchain-openai==1.1.6
+langchain-community==0.4.1
+langchain-text-splitters==1.1.0
+
+# OpenAI SDK
+openai==2.8.1
+
+# 机器学习
+scikit-learn==1.8.0
+
+# 向量检索
+faiss-cpu==1.7.4
+sentence-transformers==2.2.2

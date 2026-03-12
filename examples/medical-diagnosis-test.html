@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医疗诊断测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            resize: vertical;
+            min-height: 100px;
+            font-family: inherit;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            transition: background-color 0.3s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #ecf0f1;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            display: none;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+        .error {
+            color: #e74c3c;
+        }
+        .success {
+            color: #27ae60;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏥 医疗诊断测试</h1>
+
+        <div class="form-group">
+            <label for="patientInfo">患者信息（JSON格式）：</label>
+            <textarea id="patientInfo" placeholder='输入患者信息，JSON格式，包含以下字段：
+{
+  "患者病历": "患者主诉...",
+  "症状体征": "体征和症状...",
+  "常规检查": "检查结果...",
+  "病原学检查": "病原学结果...",
+  "影像学检查": "影像学结果..."
+}'>{
+  "患者病历": "患者男，84岁，主因'反复咳、痰十余年，加重伴发热、气促1周'于2021年9月16日入住深圳市人民医院。10余年前起反复慢性咳嗽、咳白色稀痰，受凉或感染后加重；6年前因COPD急性加重住院，肺功能示FEV1占预计值63.6%，FEV1/FVC 39.4%，支气管舒张试验改善率17%；外周血嗜酸性粒细胞（Eos）升高（0.87×10⁹/L，7.70%），诊断为COPD急性加重期、肺部感染。",
+  "症状体征": "体温36.2℃，脉搏80次/分，呼吸26次/分，血压114/57mmHg（多巴胺泵入）；神志清楚，消瘦；双肺呼吸音粗，散在哮鸣音；心律不齐，无病理性杂音。",
+  "常规检查": "2021年9月16日：WBC 16.99×10⁹/L，PLT 24×10⁹/L，N% 97.4%，Eos 0×10⁹/L；hs-CRP 175.54mg/L，PCT 1.07ng/mL",
+  "病原学检查": "2021年9月20日血培养（双侧）：金黄色葡萄球菌（MRSA+）",
+  "影像学检查": "2021年9月16日床边胸片：双肺纹理增多、模糊，中下肺野网格状改变，提示间质性炎症"
+}</textarea>
+        </div>
+
+        <button id="diagnoseBtn" onclick="runDiagnosis()">🔍 运行诊断</button>
+
+        <div class="loading" id="loading">正在诊断</div>
+
+        <div class="result" id="result"></div>
+    </div>
+
+    <script>
+        // WebSocket连接
+        let ws = null;
+        let isConnected = false;
+
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}`;
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function() {
+                console.log('WebSocket 连接成功');
+                isConnected = true;
+                document.getElementById('diagnoseBtn').disabled = false;
+            };
+
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                console.log('收到消息:', data);
+
+                if (data.type === 'chatid') {
+                    console.log('Chat ID:', data.chatId);
+                } else if (data.message) {
+                    showResult(data.message);
+                }
+            };
+
+            ws.onerror = function(error) {
+                console.error('WebSocket 错误:', error);
+                showError('WebSocket 连接失败: ' + error.message);
+            };
+
+            ws.onclose = function() {
+                console.log('WebSocket 连接关闭');
+                isConnected = false;
+                document.getElementById('diagnoseBtn').disabled = true;
+            };
+        }
+
+        function runDiagnosis() {
+            if (!isConnected) {
+                showError('WebSocket 未连接');
+                return;
+            }
+
+            const patientInfo = document.getElementById('patientInfo').value;
+
+            try {
+                const data = JSON.parse(patientInfo);
+
+                // 发送诊断请求
+                ws.send(JSON.stringify({
+                    type: 'message',
+                    content: `帮我诊断患者信息：
+患者病历: ${data['患者病历']}
+症状体征: ${data['症状体征']}
+常规检查: ${data['常规检查']}
+病原学检查: ${data['病原学检查']}
+影像学检查: ${data['影像学检查']}`
+                }));
+
+                // 显示加载状态
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('result').style.display = 'none';
+
+            } catch (e) {
+                showError('JSON 格式错误: ' + e.message);
+            }
+        }
+
+        function showResult(message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result success';
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function showError(message) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = message;
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result error';
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        // 页面加载时连接 WebSocket
+        window.addEventListener('load', function() {
+            document.getElementById('diagnoseBtn').disabled = true;
+            connectWebSocket();
+        });
+
+        // 页面关闭时断开连接
+        window.addEventListener('beforeunload', function() {
+            if (ws) {
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>

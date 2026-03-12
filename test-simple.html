@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple WebSocket Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        #messages { border: 1px solid #ccc; height: 400px; overflow-y: auto; padding: 10px; margin: 10px 0; }
+        .message { margin: 5px 0; padding: 5px; border-radius: 5px; }
+        .user { background: #e3f2fd; text-align: right; }
+        .assistant { background: #f3e5f5; }
+        .system { background: #f1f8e9; color: #689f38; }
+    </style>
+</head>
+<body>
+    <h1>Simple WebSocket Test</h1>
+    <button onclick="connect()">Connect</button>
+    <button onclick="sendMessage()">Send Test Message</button>
+    <button onclick="getChatId()">Get Chat ID</button>
+    <div id="messages"></div>
+
+    <script>
+        let ws = null;
+        let chatId = null;
+
+        function log(type, text) {
+            const messages = document.getElementById('messages');
+            const div = document.createElement('div');
+            div.className = `message ${type}`;
+            div.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+            messages.appendChild(div);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        function connect() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                log('system', 'Already connected');
+                return;
+            }
+
+            log('system', 'Connecting...');
+            ws = new WebSocket('ws://localhost:8080');
+
+            ws.onopen = () => {
+                log('system', 'Connected!');
+                ws.send(JSON.stringify({ type: 'chatid' }));
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                log('system', `Received: ${JSON.stringify(data)}`);
+
+                if (data.type === 'chatid') {
+                    chatId = data.chatId;
+                    log('system', `Chat ID: ${chatId}`);
+                }
+
+                if (data.message) {
+                    log('assistant', data.message);
+                }
+            };
+
+            ws.onclose = () => {
+                log('system', 'Disconnected');
+                ws = null;
+            };
+
+            ws.onerror = () => {
+                log('system', 'Error');
+            };
+        }
+
+        function sendMessage() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('system', 'Not connected. Please connect first.');
+                return;
+            }
+
+            const message = 'Hello from web page!';
+            log('user', message);
+            ws.send(JSON.stringify({
+                type: 'message',
+                content: message,
+                chatName: 'Web Client',
+                senderName: 'Web User'
+            }));
+        }
+
+        function getChatId() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('system', 'Not connected. Please connect first.');
+                return;
+            }
+
+            ws.send(JSON.stringify({ type: 'chatid' }));
+        }
+    </script>
+</body>
+</html>

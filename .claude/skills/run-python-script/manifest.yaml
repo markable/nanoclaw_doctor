@@ -1,0 +1,25 @@
+skill: python-script
+version: 1.0.0
+description: "Run Python scripts from NanoClaw container agent"
+core_version: 0.1.0
+adds: []
+modifies: []
+structured:
+  file_ops:
+    - type: write
+      path: groups/CLAUDE.md
+      content: |
+        ## Python Script Support
+
+        You can run Python scripts using the Bash tool. The Python interpreter is available in the container.
+
+        Example:
+        ```bash
+        python3 /workspace/scripts/hello-world.py
+        ```
+
+        Available Python scripts:
+        - `/workspace/scripts/hello-world.py` - Simple Hello World script
+conflicts: []
+depends: []
+test: "echo 'Skill applied: python-script'"

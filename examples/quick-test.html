@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>医疗诊断快速测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px 0; }
+        #result { margin-top: 20px; padding: 15px; background: #f0f0f0; border-radius: 5px; white-space: pre-wrap; display: none; }
+        #loading { display: none; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h1>医疗诊断快速测试</h1>
+    <p>点击按钮直接发送诊断请求</p>
+
+    <button onclick="runDiagnosis()">🔍 运行诊断</button>
+    <div id="loading">正在诊断中...</div>
+    <div id="result"></div>
+
+    <script>
+        async function runDiagnosis() {
+            const loading = document.getElementById('loading');
+            const result = document.getElementById('result');
+
+            loading.style.display = 'block';
+            result.style.display = 'none';
+
+            try {
+                // 测试数据
+                const testData = {
+                    "患者病历": "患者男，84岁，主因'反复咳、痰十余年，加重伴发热、气促1周'",
+                    "症状体征": "体温36.2℃，脉搏80次/分，呼吸26次/分",
+                    "常规检查": "WBC 16.99×10⁹/L，N% 97.4%，hs-CRP 175.54mg/L",
+                    "病原学检查": "血培养检出MRSA",
+                    "影像学检查": "胸部CT：慢支、肺气肿"
+                };
+
+                // 直接调用 Python 脚本
+                const response = await fetch('http://localhost:8080/diagnose', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(testData)
+                });
+
+                const data = await response.json();
+                result.textContent = JSON.stringify(data, null, 2);
+                result.style.display = 'block';
+            } catch (error) {
+                result.textContent = '错误: ' + error.message;
+                result.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

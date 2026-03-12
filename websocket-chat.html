@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NanoClaw WebSocket 聊天</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        .header {
+            background: #3498db;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .chat-messages {
+            height: 400px;
+            overflow-y: auto;
+            padding: 20px;
+            border-bottom: 1px solid #eee;
+        }
+        .message {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            max-width: 80%;
+        }
+        .message.user {
+            background: #e3f2fd;
+            margin-left: auto;
+        }
+        .message.assistant {
+            background: #f1f1f1;
+            margin-right: auto;
+        }
+        .input-area {
+            padding: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        #messageInput {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            resize: none;
+        }
+        #sendButton {
+            padding: 10px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        #sendButton:hover {
+            background: #2980b9;
+        }
+        #sendButton:disabled {
+            background: #95a5a6;
+            cursor: not-allowed;
+        }
+        .status {
+            padding: 10px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            font-size: 14px;
+            color: #666;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 NanoClaw 聊天界面</h1>
+            <p>与 Andy 助手对话，支持医疗诊断功能</p>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="message assistant">
+                <strong>Andy:</strong> 你好！我是 Andy，你的个人助手。<br>
+                你可以让我帮你诊断患者信息，格式：<br>
+                <em>帮我诊断患者信息：患者病历：[患者信息]...</em>
+            </div>
+        </div>
+
+        <div class="input-area">
+            <textarea
+                id="messageInput"
+                placeholder="输入消息...&#10;试试：帮我诊断患者信息：患者病历：患者男，84岁，主因反复咳、痰十余年..."
+                rows="2"
+            ></textarea>
+            <button id="sendButton">发送</button>
+        </div>
+
+        <div class="status" id="status">
+            状态: 正在连接...
+        </div>
+    </div>
+
+    <script>
+        const ws = new WebSocket('ws://localhost:8080');
+        const chatMessages = document.getElementById('chatMessages');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const status = document.getElementById('status');
+
+        // 连接状态
+        ws.onopen = () => {
+            status.textContent = '状态: 已连接';
+            status.className = 'status connected';
+            console.log('WebSocket 连接成功');
+        };
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            console.log('收到消息:', data);
+
+            if (data.type === 'chatid') {
+                console.log('Chat ID:', data.chatId);
+            } else if (data.type === 'info') {
+                addMessage('Andy', data.message, 'assistant');
+            } else if (data.message) {
+                addMessage('Andy', data.message, 'assistant');
+            }
+        };
+
+        ws.onclose = () => {
+            status.textContent = '状态: 连接已断开';
+            status.className = 'status disconnected';
+            console.log('WebSocket 连接关闭');
+        };
+
+        ws.onerror = (error) => {
+            status.textContent = `状态: 连接错误 - ${error.message}`;
+            status.className = 'status disconnected';
+            console.error('WebSocket 错误:', error);
+        };
+
+        // 发送消息
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            // 添加用户消息
+            addMessage('你', message, 'user');
+
+            // 发送到 WebSocket
+            ws.send(JSON.stringify({
+                type: 'message',
+                content: message
+            }));
+
+            // 清空输入框
+            messageInput.value = '';
+        }
+
+        // 添加消息到聊天窗口
+        function addMessage(sender, text, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.innerHTML = `<strong>${sender}:</strong> ${text.replace(/\n/g, '<br>')}`;
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        // 事件监听
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        // 连接状态更新
+        setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+                status.textContent = '状态: 已连接';
+                status.className = 'status connected';
+            } else {
+                status.textContent = '状态: 连接中...';
+                status.className = 'status';
+            }
+        }, 1000);
+    </script>
+</body>
+</html>

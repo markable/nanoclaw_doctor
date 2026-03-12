@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>连接测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <h1>NanoClaw 连接测试</h1>
+    <button onclick="testConnection()">测试连接</button>
+    <div id="result"></div>
+
+    <script>
+        function testConnection() {
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<div class="status info">正在测试连接...</div>';
+
+            // 测试WebSocket连接
+            const ws = new WebSocket('ws://localhost:8080');
+
+            ws.onopen = () => {
+                resultDiv.innerHTML = '<div class="status success">✅ WebSocket 连接成功！</div>';
+                ws.send(JSON.stringify({type: 'chatid'}));
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'chatid') {
+                    resultDiv.innerHTML += `<div class="status success">✅ 获取到Chat ID: ${data.chatId}</div>`;
+                } else if (data.message) {
+                    resultDiv.innerHTML += `<div class="status success">✅ 收到消息: ${data.message}</div>`;
+                }
+                ws.close();
+            };
+
+            ws.onerror = () => {
+                resultDiv.innerHTML = '<div class="status error">❌ WebSocket 连接失败</div>';
+            };
+
+            ws.onclose = () => {
+                resultDiv.innerHTML += '<div class="status info">连接已关闭</div>';
+            };
+
+            // 测试HTTP连接
+            fetch('http://localhost:3000/')
+                .then(response => {
+                    if (response.ok) {
+                        resultDiv.innerHTML = '<div class="status success">✅ HTTP 服务器正常</div>';
+                    }
+                })
+                .catch(error => {
+                    resultDiv.innerHTML = '<div class="status error">❌ HTTP 服务器无法访问</div>';
+                });
+        }
+    </script>
+</body>
+</html>
